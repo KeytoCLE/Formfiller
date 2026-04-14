@@ -1,0 +1,151 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Form Mapper — Persistent Capture</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial; margin: 12px; width: 720px; }
+    h3 { margin: 0 0 8px 0; font-size: 16px; }
+    .controls { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    button { padding:6px 10px; font-size:13px; }
+    .small { font-size:12px; color:#666; }
+    .actions { display:flex; gap:8px; margin-top:10px; }
+    .status { margin-top:8px; font-size:12px; color:#007700; }
+    .error { color:#aa0000; }
+
+    /* Table styles */
+    .table-wrap { width:100%; border:1px solid #e6e6e6; border-radius:6px; background:#fff; overflow:auto; }
+    table.captured { width:100%; border-collapse:collapse; font-size:13px; table-layout: fixed; }
+    table.captured thead th {
+      text-align:left;
+      padding:8px 8px;
+      background:#fafafa;
+      border-bottom:1px solid #eee;
+      font-weight:600;
+      font-size:12px;
+      color:#333;
+      position:sticky;
+      top:0;
+      z-index:1;
+    }
+    table.captured tbody td {
+      padding:6px 8px;
+      border-bottom:1px solid #f3f3f3;
+      vertical-align:middle;
+      overflow: hidden;
+      white-space: normal;
+      word-break: break-word;
+    }
+    table.captured tbody tr:last-child td { border-bottom: none; }
+
+    /* Title cell uses flex so the title can shrink and the info icon won't force width */
+    .title-cell { display:flex; gap:8px; align-items:flex-start; }
+    .field-title { font-weight:600; color:#222; display:block; margin:0; flex:1 1 auto; min-width:0; word-break:break-word; }
+    .meta-small { font-size:12px; color:#666; margin-top:4px; }
+
+    /* Make form controls fill their cells and allow shrinking */
+    select { padding:6px; font-size:13px; width:100%; box-sizing:border-box; min-width:0; }
+    input.valueInput { padding:6px 8px; font-size:13px; width:100%; box-sizing:border-box; min-width:0; }
+
+    .confidence { display:inline-flex; align-items:center; gap:8px; font-size:12px; color:#444; justify-content:center; }
+    .conf-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+    .conf-low { background:#d9534f; }
+    .conf-med { background:#f0ad4e; }
+    .conf-high { background:#5cb85c; }
+    .confidence-percent { min-width:36px; text-align:right; color:#333; }
+
+    .result-badge { font-size:12px; padding:4px 6px; border-radius:6px; display:inline-block; }
+    .result-ok { background:#e6f7ea; color:#2b7a3a; border:1px solid #cde9d0; }
+    .result-fail { background:#fff0f0; color:#a12b2b; border:1px solid #f2c6c6; }
+    .result-skipped { background: #fff7e6; color: #8a6d00; border: 1px solid #f2dca6; }
+    .reason { font-size:12px; color:#666; margin-top:4px; word-break:break-word; }
+
+    /* Column widths */
+    .col-title { width: 26%; }
+    .col-map { width: 18%; }
+    .col-value { width: 34%; }
+    .col-conf { width: 8%; text-align:center; }
+    .col-result { width: 14%; text-align:right; }
+
+    /* Info icon: keep simple styling; native tooltip will be used via title attribute */
+    .info {
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      width:18px;
+      height:18px;
+      line-height:18px;
+      text-align:center;
+      border-radius:50%;
+      background:#eef2f5;
+      color:#333;
+      font-size:11px;
+      cursor:default;
+      vertical-align:middle;
+      margin-left:0;
+      flex: 0 0 auto;
+      padding:0;
+    }
+
+    /* Responsive: stack into blocks on narrow widths */
+    @media (max-width: 720px) {
+      body { width: auto; margin: 8px; }
+      table.captured, table.captured thead, table.captured tbody, table.captured th, table.captured td, table.captured tr {
+        display: block;
+      }
+      table.captured thead { display: none; }
+      table.captured tbody tr { margin-bottom: 10px; border:1px solid #eee; border-radius:6px; padding:8px; background:#fff; }
+      table.captured tbody td { display:flex; justify-content:space-between; padding:6px 8px; border-bottom:none; white-space:normal; }
+      table.captured tbody td .cell-label { color:#666; font-size:12px; margin-right:8px; }
+      .col-result { text-align:left; }
+    }
+  </style>
+</head>
+<body>
+  <h3>Form Mapper — Persistent Capture</h3>
+
+  <div class="controls">
+    <button id="captureBtn">Capture From Source</button>
+    <button id="applyBtn">Apply To Target</button>
+    <button id="loadBtn">Load Saved Capture</button>
+    <button id="clearBtn">Clear Saved Capture</button>
+  </div>
+
+  <div id="instructions" class="small">
+    1) Open the page with your source form and click Capture. 2) You may switch tabs or close the popup. 3) On the target page, open the popup and click Apply.
+  </div>
+
+  <h4>Captured fields (source)</h4>
+
+  <div class="table-wrap">
+    <table class="captured" id="capturedTable" aria-describedby="instructions">
+      <colgroup>
+        <col class="col-title">
+        <col class="col-map">
+        <col class="col-value">
+        <col class="col-conf">
+        <col class="col-result">
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="col-title">Field</th>
+          <th class="col-map">Canonical</th>
+          <th class="col-value">Value</th>
+          <th class="col-conf">Confidence</th>
+          <th class="col-result">Result</th>
+        </tr>
+      </thead>
+      <tbody id="fieldsContainer">
+        <!-- rows injected by popup.js -->
+      </tbody>
+    </table>
+  </div>
+
+  <div class="actions">
+    <div id="status" class="status"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

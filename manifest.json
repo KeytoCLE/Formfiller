@@ -1,0 +1,19 @@
+{
+  "manifest_version": 2,
+  "name": "Form Mapper Dynamic Transfer (with Storage)",
+  "version": "1.1",
+  "description": "Capture form values from one page, persist the captured mapping, and dynamically fill the same logical fields on another page (activeTab only).",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage"
+  ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_popup": "popup.html",
+    "default_title": "Form Mapper"
+  }
+}
